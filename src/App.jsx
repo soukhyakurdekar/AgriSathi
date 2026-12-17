@@ -153,6 +153,7 @@ const farmingSuggestions = [
 ];
 
 function App() {
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [userProfile, setUserProfile] = useState(null);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 const [showSavedProfile, setShowSavedProfile] = useState(false);
@@ -161,6 +162,7 @@ const [showSavedProfile, setShowSavedProfile] = useState(false);
   const SpeechRecognition =
     window.SpeechRecognition ||
     window.webkitSpeechRecognition;
+
 
   if (!SpeechRecognition) {
     alert("Voice recognition is not supported. Please use Chrome.");
@@ -525,14 +527,25 @@ if (!isLoggedIn) {
       dir={["ur", "ks", "sd"].includes(language) ? "rtl" : "ltr"}
     >
       <aside className="sidebar">
-        <div className="brand">
+<div className="brand">
   <img src="/logo.png" alt="AgriSathi Logo" className="brand-logo" />
   <h2>AgriSathi</h2>
-</div>
 
+  <button
+    type="button"
+    className="mobile-menu-toggle"
+    aria-label={isMobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+    aria-expanded={isMobileMenuOpen}
+    onClick={() => setIsMobileMenuOpen((open) => !open)}
+  >
+    <span></span>
+    <span></span>
+    <span></span>
+  </button>
+</div>
         <p className="side-caption">SMART FARMING PLATFORM</p>
 
-        <nav>
+        <nav className={isMobileMenuOpen ? "mobile-nav-open" : ""}>
           {menuItems.map((item) => (
             <button
               key={item.key}
@@ -541,7 +554,10 @@ if (!isLoggedIn) {
                   ? "nav-item active"
                   : "nav-item"
               }
-              onClick={() => setActivePage(item.key)}
+              onClick={() => {
+  setActivePage(item.key);
+  setIsMobileMenuOpen(false);
+}}
             >
               <span>{item.icon}</span>
               {t(item.index)}
