@@ -1490,3 +1490,22 @@ footer {
   padding: 10px 20px;
   cursor: pointer;
 }
+.crop-input {
+  width: 100%;
+  padding: 16px 18px;
+  border: 2px solid #dce9d8;
+  border-radius: 14px;
+  font-size: 17px;
+  outline: none;
+  box-sizing: border-box;
+  background: white;
+  color: #263b2e;
+}
+
+.crop-input:focus {
+  border-color: #287c49;
+}
+
+.crop-input::placeholder {
+  color: #999;
+}

@@ -937,26 +937,15 @@ boxSizing: "border-box",
 
     <div className="disease-upload-card">
 
-      <h3>🌿 Select Your Crop</h3>
+     <h2>🌿 Enter Your Crop</h2>
 
-      <select
-        className="disease-crop-select"
-        value={selectedCrop}
-        onChange={(e) => setSelectedCrop(e.target.value)}
-      >
-        <option value="">Choose Crop</option>
-        <option value="Rice">Rice</option>
-        <option value="Wheat">Wheat</option>
-        <option value="Maize">Maize</option>
-        <option value="Tomato">Tomato</option>
-        <option value="Cotton">Cotton</option>
-        <option value="Groundnut">Groundnut</option>
-        <option value="Sugarcane">Sugarcane</option>
-        <option value="Soybean">Soybean</option>
-        <option value="Potato">Potato</option>
-        <option value="Millet">Millet</option>
-        <option value="Other">Other</option>
-      </select>
+      <input
+  type="text"
+  placeholder="Enter your crop name..."
+  value={selectedCrop}
+  onChange={(e) => setSelectedCrop(e.target.value)}
+  className="crop-input"
+/>
 
       <h3>📸 Upload Crop Image</h3>
 
