@@ -1612,3 +1612,224 @@ footer {
 .crop-input::placeholder {
   color: #999;
 }
+
+
+.saved-profile-card {
+  max-width: 420px;
+  margin: 20px auto;
+  padding: 24px;
+  background: white;
+  border: 1px solid #dce8dc;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+}
+
+.saved-profile-card h3 {
+  color: #17613c;
+  margin-bottom: 18px;
+}
+
+.saved-profile-card p {
+  margin: 12px 0;
+}
+
+.saved-profile-card button {
+  padding: 9px 18px;
+  background: #17613c;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* =====================================
+   AGRISATHI DASHBOARD - CLASS FIX
+===================================== */
+
+.dashboard-page {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+/* HERO SECTION */
+
+.dashboard-hero {
+  min-height: 270px;
+  padding: 38px;
+  border-radius: 20px;
+  background: linear-gradient(120deg, #174d32, #39834c);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  overflow: hidden;
+  position: relative;
+  margin-bottom: 32px;
+}
+
+.dashboard-hero .hero-content {
+  max-width: 600px;
+  position: relative;
+  z-index: 1;
+}
+
+.dashboard-hero h1 {
+  font-size: 36px;
+  line-height: 1.2;
+  margin-bottom: 13px;
+  color: white;
+}
+
+.dashboard-hero p {
+  color: #e0f0e2;
+  line-height: 1.7;
+  font-size: 14px;
+  margin-bottom: 22px;
+}
+
+.dashboard-hero .hero-button {
+  background: #f0c75e;
+  color: #24472e;
+  border: none;
+  border-radius: 9px;
+  padding: 12px 20px;
+  font-weight: bold;
+  transition: 0.2s;
+}
+
+.dashboard-hero .hero-button:hover {
+  background: #ffdc7d;
+  transform: translateY(-2px);
+}
+
+/* WELCOME SECTION */
+
+.dashboard-welcome {
+  margin-bottom: 22px;
+}
+
+.dashboard-welcome h2,
+.dashboard-services h2 {
+  color: #194d32;
+  font-size: 22px;
+  margin-bottom: 8px;
+}
+
+.dashboard-welcome p,
+.dashboard-services > p {
+  color: #78877b;
+  font-size: 13px;
+  line-height: 1.7;
+  margin-bottom: 20px;
+}
+
+/* STATISTICS */
+
+.dashboard-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 32px;
+}
+
+.dashboard-stats .stat-card {
+  background: white;
+  border: 1px solid #e4eee3;
+  border-radius: 14px;
+  padding: 22px;
+  box-shadow: 0 4px 15px #1c49200a;
+}
+
+.dashboard-stats .stat-card > span {
+  display: block;
+  font-size: 27px;
+  margin-bottom: 10px;
+}
+
+/* SERVICES */
+
+.dashboard-services {
+  width: 100%;
+}
+
+.dashboard-services .feature-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin-bottom: 30px;
+}
+
+.dashboard-services .feature-card {
+  min-width: 0;
+  background: white;
+  border: 1px solid #e3ede2;
+  border-radius: 15px;
+  padding: 22px;
+  cursor: pointer;
+  transition: 0.25s ease;
+  box-shadow: 0 4px 15px #1c492008;
+}
+
+.dashboard-services .feature-card > span {
+  display: block;
+  font-size: 32px;
+  margin-bottom: 15px;
+}
+
+.dashboard-services .feature-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 9px 22px #1c492018;
+  border-color: #a9d1a9;
+}
+
+.dashboard-services .feature-card h3 {
+  color: #245438;
+  font-size: 16px;
+  margin-bottom: 9px;
+}
+
+.dashboard-services .feature-card p {
+  color: #78877b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 950px) {
+  .dashboard-services .feature-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dashboard-hero h1 {
+    font-size: 30px;
+  }
+}
+
+@media (max-width: 650px) {
+  .dashboard-hero {
+    min-height: auto;
+    padding: 25px 20px;
+    border-radius: 15px;
+  }
+
+  .dashboard-hero h1 {
+    font-size: 27px;
+  }
+
+  .dashboard-stats {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .dashboard-services .feature-grid {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+
+  .dashboard-services .feature-card {
+    padding: 18px;
+  }
+}

@@ -1,11 +1,21 @@
 
 import { useState } from "react";
 import "./Auth.css";
+import { registerUser, loginUser } from "./authService";
+import authTranslations from "./authTranslations";
 
-export default function Auth({ onLogin }) {
+export default function Auth({
+  onLogin,
+  language,
+  setLanguage,
+  languages
+}) {
+  const text = authTranslations[language] || authTranslations.en;
+
   const [page, setPage] = useState("login");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -15,9 +25,11 @@ export default function Auth({ onLogin }) {
   const [error, setError] = useState("");
 
   const validEmail = (value) =>
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+    /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(
+      value.trim()
+    );
 
-  const handleRegister = (event) => {
+  const handleRegister = async (event) => {
     event.preventDefault();
     setError("");
 
@@ -28,83 +40,84 @@ export default function Auth({ onLogin }) {
       !password ||
       !confirmPassword
     ) {
-      setError("Please fill in all fields.");
+      setError(text.required);
       return;
     }
 
     if (!validEmail(email)) {
-      setError("Please enter a valid email address.");
+      setError(text.invalidEmail);
       return;
     }
 
     if (!/^\d{10}$/.test(mobile)) {
-      setError("Enter a valid 10-digit mobile number.");
+      setError(text.invalidMobile);
       return;
     }
 
     if (password.length < 8) {
-      setError("Password must contain at least 8 characters.");
+      setError(text.shortPassword);
       return;
     }
 
     if (password !== confirmPassword) {
-      setError("Passwords do not match.");
+      setError(text.mismatch);
       return;
     }
 
-    // Save profile details for this frontend demo.
-const profile = {
-  name: name.trim(),
-  email: email.trim(),
-  mobile: mobile.trim()
-};
+    try {
+      setLoading(true);
 
-localStorage.setItem("agrisathiProfile", JSON.stringify(profile));
+      await registerUser({
+        full_name: name.trim(),
+        email: email.trim().toLowerCase(),
+        mobile: mobile.trim(),
+        password
+      });
 
-setError("Registration successful! Please login.");
-    setError("Form validated! Backend registration will be connected next.");
+      setError(text.success);
+      setPage("login");
 
-    setPage("login");
-    setPassword("");
-    setConfirmPassword("");
-    setShowPassword(false);
-    setShowConfirm(false);
+      setPassword("");
+      setConfirmPassword("");
+      setShowPassword(false);
+      setShowConfirm(false);
+    } catch (err) {
+      setError(err.message || "Registration failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleLogin = (event) => {
+  const handleLogin = async (event) => {
     event.preventDefault();
     setError("");
 
     if (!email.trim() || !password) {
-      setError("Please enter your email and password.");
+      setError(text.required);
       return;
     }
 
     if (!validEmail(email)) {
-      setError("Please enter a valid email address.");
+      setError(text.invalidEmail);
       return;
     }
 
-    // Demo navigation only. Real authentication comes with backend.
-   const savedProfile = localStorage.getItem("agrisathiProfile");
+    try {
+      setLoading(true);
 
-let profile = {
-  name: "Farmer",
-  email: email.trim(),
-  mobile: ""
-};
+      const data = await loginUser({
+        email: email.trim().toLowerCase(),
+        password
+      });
 
-if (savedProfile) {
-  const parsedProfile = JSON.parse(savedProfile);
-
-  if (parsedProfile.email.toLowerCase() === email.trim().toLowerCase()) {
-    profile = parsedProfile;
-  }
-}
-
-if (typeof onLogin === "function") {
-  onLogin(profile);
-}
+      if (typeof onLogin === "function") {
+        onLogin(data.user);
+      }
+    } catch (err) {
+      setError(err.message || "Login failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -113,58 +126,92 @@ if (typeof onLogin === "function") {
       <div className="auth-background-circle circle-two"></div>
 
       <div className="auth-card">
+
+        {/* Language Selector */}
+        <div className="auth-language">
+          <label htmlFor="auth-language-select">🌐 Language</label>
+
+          <select
+            id="auth-language-select"
+            value={language}
+            onChange={(e) => setLanguage(e.target.value)}
+          >
+            {languages.map((lang) => (
+              <option key={lang.code} value={lang.code}>
+                {lang.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Brand */}
         <div className="auth-brand">
-          <img src="/logo.png" alt="AgriSathi Logo" className="auth-logo" />
+          <img
+            src="/logo.png"
+            alt="AgriSathi Logo"
+            className="auth-logo"
+          />
           <h1>AgriSathi</h1>
           <p>Your Smart Farming Companion</p>
         </div>
 
+        {/* Login / Register Tabs */}
         <div className="auth-tabs">
           <button
             type="button"
-            className={page === "login" ? "auth-tab selected" : "auth-tab"}
+            className={
+              page === "login"
+                ? "auth-tab selected"
+                : "auth-tab"
+            }
             onClick={() => {
               setPage("login");
               setError("");
             }}
           >
-            Login
+            {text.login}
           </button>
 
           <button
             type="button"
-            className={page === "register" ? "auth-tab selected" : "auth-tab"}
+            className={
+              page === "register"
+                ? "auth-tab selected"
+                : "auth-tab"
+            }
             onClick={() => {
               setPage("register");
               setError("");
             }}
           >
-            Create Account
+            {text.createAccount}
           </button>
         </div>
 
+        {/* LOGIN PAGE */}
         {page === "login" ? (
           <form onSubmit={handleLogin}>
             <div className="auth-heading">
-              <h2>Welcome Back!</h2>
-              <p>Login to continue your farming journey.</p>
+              <h2>{text.welcome}</h2>
+              <p>{text.subtitle}</p>
             </div>
 
-            <label>Email Address</label>
+            <label>{text.email}</label>
             <input
               type="email"
-              placeholder="Enter your email"
+              placeholder={text.enterEmail}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               autoComplete="email"
               required
             />
 
-            <label>Password</label>
+            <label>{text.password}</label>
+
             <div className="password-field">
               <input
                 type={showPassword ? "text" : "password"}
-                placeholder="Enter your password"
+                placeholder={text.enterPassword}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
@@ -180,14 +227,20 @@ if (typeof onLogin === "function") {
               </button>
             </div>
 
-            {error && <p className="auth-error">{error}</p>}
+            {error && (
+              <p className="auth-error">{error}</p>
+            )}
 
-            <button type="submit" className="auth-submit">
-              Login →
+            <button
+              type="submit"
+              className="auth-submit"
+              disabled={loading}
+            >
+              {loading ? text.pleaseWait : text.loginButton}
             </button>
 
             <p className="auth-switch">
-              Don't have an account?{" "}
+              {text.noAccount}
               <button
                 type="button"
                 onClick={() => {
@@ -195,53 +248,59 @@ if (typeof onLogin === "function") {
                   setError("");
                 }}
               >
-                Create Account
+                {text.createAccount}
               </button>
             </p>
           </form>
         ) : (
+
+          /* REGISTER PAGE */
           <form onSubmit={handleRegister}>
             <div className="auth-heading">
-              <h2>Create Your Account</h2>
-              <p>Join AgriSathi and grow smarter.</p>
+              <h2>{text.registerTitle}</h2>
+              <p>{text.registerSubtitle}</p>
             </div>
 
-            <label>Farmer's Full Name</label>
+            <label>{text.name}</label>
             <input
               type="text"
-              placeholder="Enter your full name"
+              placeholder={text.enterName}
               value={name}
               onChange={(e) => setName(e.target.value)}
               autoComplete="name"
               required
             />
 
-            <label>Email Address</label>
+            <label>{text.email}</label>
             <input
               type="email"
-              placeholder="Enter your email"
+              placeholder={text.enterEmail}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               autoComplete="email"
               required
             />
 
-            <label>Mobile Number</label>
+            <label>{text.mobile}</label>
             <input
               type="tel"
-              placeholder="10-digit mobile number"
+              placeholder={text.enterMobile}
               value={mobile}
-              onChange={(e) => setMobile(e.target.value)}
+              onChange={(e) =>
+                setMobile(
+                  e.target.value.replace(/\D/g, "").slice(0, 10)
+                )
+              }
               maxLength={10}
-              autoComplete="tel"
               required
             />
 
-            <label>Password</label>
+            <label>{text.password}</label>
+
             <div className="password-field">
               <input
                 type={showPassword ? "text" : "password"}
-                placeholder="Create password"
+                placeholder={text.createPassword}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="new-password"
@@ -257,11 +316,12 @@ if (typeof onLogin === "function") {
               </button>
             </div>
 
-            <label>Confirm Password</label>
+            <label>{text.confirmPassword}</label>
+
             <div className="password-field">
               <input
                 type={showConfirm ? "text" : "password"}
-                placeholder="Confirm password"
+                placeholder={text.confirmPlaceholder}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 autoComplete="new-password"
@@ -277,14 +337,20 @@ if (typeof onLogin === "function") {
               </button>
             </div>
 
-            {error && <p className="auth-error">{error}</p>}
+            {error && (
+              <p className="auth-error">{error}</p>
+            )}
 
-            <button type="submit" className="auth-submit">
-              Create Account →
+            <button
+              type="submit"
+              className="auth-submit"
+              disabled={loading}
+            >
+              {loading ? text.pleaseWait : text.registerButton}
             </button>
 
             <p className="auth-switch">
-              Already have an account?{" "}
+              {text.alreadyAccount}
               <button
                 type="button"
                 onClick={() => {
@@ -292,15 +358,17 @@ if (typeof onLogin === "function") {
                   setError("");
                 }}
               >
-                Login
+                {text.login}
               </button>
             </p>
           </form>
         )}
 
+        {/* Footer */}
         <div className="auth-footer">
-          🌿 Smart Farming | Better Decisions | Better Future
+          {text.footer}
         </div>
+
       </div>
     </div>
   );

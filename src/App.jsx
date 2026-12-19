@@ -2,13 +2,16 @@
 import { useEffect, useRef, useState } from "react";
 import "./App.css";
 import Auth from "./Auth";
+import { getCurrentUser, logoutUser } from "./authService";
 import VoiceAssistant from "./VoiceAssistant";
+import translations from "./translations";
 
 const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000"
 ).replace(/\/$/, "");
 
 const languages = [
+  
   { code: "en", name: "English", values: ["Dashboard", "AI Assistant", "Crop Guidance", "Disease Detection", "Voice Assistant", "Marketplace", "Tutorials", "Smart Farming Dashboard", "Welcome to your farming space", "Application Overview", "Explore Our Services", "Explore AI Assistant", "Back to Dashboard"] },
   { code: "as", name: "অসমীয়া (Assamese)", values: ["ডেশ্বব'ৰ্ড", "AI সহায়ক", "শস্যৰ পৰামৰ্শ", "ৰোগ চিনাক্তকৰণ", "ভইচ সহায়ক", "বজাৰ", "শিক্ষণ", "স্মাৰ্ট কৃষি ডেশ্বব'ৰ্ড", "আপোনাৰ কৃষি স্থানলৈ স্বাগতম", "এপ্লিকেচনৰ আভাস", "আমাৰ সেৱাসমূহ", "AI সহায়ক চাওক", "ডেশ্বব'ৰ্ডলৈ উভতি যাওক"] },
   { code: "bn", name: "বাংলা (Bengali)", values: ["ড্যাশবোর্ড", "এআই সহকারী", "ফসলের পরামর্শ", "রোগ শনাক্তকরণ", "ভয়েস সহকারী", "বাজার", "শিক্ষামূলক পাঠ", "স্মার্ট কৃষি ড্যাশবোর্ড", "আপনার কৃষি জগতে স্বাগতম", "অ্যাপ্লিকেশনের বিবরণ", "আমাদের পরিষেবাগুলি", "এআই সহকারী দেখুন", "ড্যাশবোর্ডে ফিরে যান"] },
@@ -266,8 +269,12 @@ const [farmingSeason, setFarmingSeason] = useState("");
 const [waterAvailability, setWaterAvailability] = useState("");
 const [cropLocation, setCropLocation] = useState("");
 const [cropMessage, setCropMessage] = useState("");
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
+ const [isLoggedIn, setIsLoggedIn] = useState(false);
+const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+const [authUnavailable, setAuthUnavailable] = useState(false);
+const [authRetry, setAuthRetry] = useState(0);
   const [language, setLanguage] = useState("en");
+  const tr = translations[language] || translations.en;
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState([
     {
@@ -281,6 +288,48 @@ const [cropMessage, setCropMessage] = useState("");
   const [apiStatus, setApiStatus] = useState("Connecting to AI assistant...");
   const messagesEndRef = useRef(null);
 
+  
+   
+  // 1. Check authentication session
+  useEffect(() => {
+    let isMounted = true;
+
+    const checkLoginSession = async () => {
+      try {
+        const user = await getCurrentUser();
+
+        if (isMounted) {
+          setUserProfile(user);
+          setIsLoggedIn(true);
+          setAuthUnavailable(false);
+        }
+      } catch (error) {
+        if (!isMounted) return;
+
+        if (error.status === 401) {
+          setUserProfile(null);
+          setIsLoggedIn(false);
+          setAuthUnavailable(false);
+        } else {
+          setAuthUnavailable(true);
+        }
+      } finally {
+        if (isMounted) {
+          setIsCheckingAuth(false);
+        }
+      }
+    };
+
+    setIsCheckingAuth(true);
+    checkLoginSession();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [authRetry]);
+
+
+  // 2. Create AI assistant session
   useEffect(() => {
     let isMounted = true;
 
@@ -309,7 +358,9 @@ const [cropMessage, setCropMessage] = useState("");
         console.error("AgriSathi session error:", error);
 
         if (isMounted) {
-          setApiStatus("AI assistant is unavailable. Check that the backend is running.");
+          setApiStatus(
+            "AI assistant is unavailable. Check that the backend is running."
+          );
         }
       }
     };
@@ -331,15 +382,17 @@ const [cropMessage, setCropMessage] = useState("");
 
   const t = (index) => selectedLanguage.values[index];
 
-  const menuItems = [
-    { key: "Dashboard", index: 0, icon: "🏠" },
-    { key: "AI Assistant", index: 1, icon: "🤖" },
-    { key: "Crop Guidance", index: 2, icon: "🌾" },
-    { key: "Disease Detection", index: 3, icon: "🌿" },
-    { key: "Voice Assistant", index: 4, icon: "🎤" },
-    { key: "Marketplace", index: 5, icon: "🛒" },
-    { key: "Tutorials", index: 6, icon: "📚" }
-  ];
+  
+const menuItems = [
+  { key: "Dashboard", translationKey: "dashboard", index: 0, icon: "🏠" },
+  { key: "AI Assistant", translationKey: "aiAssistant", index: 1, icon: "🤖" },
+  { key: "Crop Guidance", translationKey: "cropGuidance", index: 2, icon: "🌾" },
+  { key: "Disease Detection", translationKey: "diseaseDetection", index: 3, icon: "🌿" },
+  { key: "Voice Assistant", translationKey: "voiceAssistant", index: 4, icon: "🎤" },
+  { key: "Marketplace", translationKey: "marketplace", index: 5, icon: "🛒" },
+  { key: "Tutorials", translationKey: "tutorials", index: 6, icon: "📚" }
+];
+
 
   const handleSend = async () => {
     const userQuestion = question.trim();
@@ -510,17 +563,55 @@ const [cropMessage, setCropMessage] = useState("");
     cursor: "pointer",
     whiteSpace: "nowrap"
   };
+if (isCheckingAuth) {
+  return <div className="auth-loading">Checking login session...</div>;
+}
+
+if (authUnavailable) {
+  return (
+    <div className="auth-loading">
+      <h2>Connection unavailable</h2>
+      <p>Unable to verify your login session.</p>
+      <button onClick={() => setAuthRetry((prev) => prev + 1)}>
+        Retry
+      </button>
+    </div>
+  );
+}
+
+if (isCheckingAuth) {
+  return (
+    <div className="auth-loading">
+      Checking login session...
+    </div>
+  );
+}
+
+if (authUnavailable) {
+  return (
+    <div className="auth-loading">
+      <h2>Connection unavailable</h2>
+      <p>Unable to verify your login session.</p>
+      <button onClick={() => setAuthRetry(prev => prev + 1)}>
+        Retry
+      </button>
+    </div>
+  );
+}
+
 if (!isLoggedIn) {
   return (
-  <Auth
-    onLogin={(profile) => {
-      setUserProfile(profile);
-      setIsLoggedIn(true);
-    }}
-  />
-);
+    <Auth
+      onLogin={(profile) => {
+        setUserProfile(profile);
+        setIsLoggedIn(true);
+      }}
+      language={language}
+      setLanguage={setLanguage}
+      languages={languages}
+    />
+  );
 }
-  
   return (
     <div
       className="app"
@@ -545,6 +636,7 @@ if (!isLoggedIn) {
 </div>
         <p className="side-caption">SMART FARMING PLATFORM</p>
 
+
         <nav className={isMobileMenuOpen ? "mobile-nav-open" : ""}>
           {menuItems.map((item) => (
             <button
@@ -555,15 +647,16 @@ if (!isLoggedIn) {
                   : "nav-item"
               }
               onClick={() => {
-  setActivePage(item.key);
-  setIsMobileMenuOpen(false);
-}}
+                setActivePage(item.key);
+                setIsMobileMenuOpen(false);
+              }}
             >
               <span>{item.icon}</span>
-              {t(item.index)}
+              {tr[item.translationKey]}
             </button>
           ))}
         </nav>
+
 
         <div className="sidebar-bottom">
         <p>Growing Smarter, Together</p>
@@ -617,12 +710,18 @@ if (!isLoggedIn) {
 
       <button
         type="button"
-        onClick={() => {
-          setIsLoggedIn(false);
-          setUserProfile(null);
-          setIsProfileOpen(false);
-          setShowSavedProfile(false);
-        }}
+        onClick={async () => {
+  try {
+    await logoutUser();
+
+    setIsLoggedIn(false);
+    setUserProfile(null);
+    setIsProfileOpen(false);
+    setShowSavedProfile(false);
+  } catch (error) {
+    alert("Could not contact the authentication server. Please try again.");
+  }
+}}
       >
         🚪 Logout
       </button>
@@ -632,313 +731,393 @@ if (!isLoggedIn) {
           </div>
         </header>
 
-        {activePage === "Dashboard" ? (
-          <section className="dashboard">
-            <div className="hero">
-              <div className="hero-content">
-                <p className="hero-label">
-                  🌿 YOUR SMART FARMING COMPANION
-                </p>
 
-                <h1>
-                  Grow Smarter with
-                  <br />
-                  <span>AgriSathi</span>
-                </h1>
+{showSavedProfile && (
+  <div className="saved-profile-card">
+    <h3>My Saved Profile</h3>
 
-                <p className="hero-description">
-                  Empowering farmers with intelligent technology,
-                  agricultural knowledge and innovative solutions.
-                </p>
+    <p>
+      <strong>Full Name:</strong>{" "}
+      {userProfile?.full_name || "Not available"}
+    </p>
 
-                <button onClick={() => setActivePage("AI Assistant")}>
-                  {t(11)} →
-                </button>
-              </div>
+    <p>
+      <strong>Email:</strong>{" "}
+      {userProfile?.email || "Not available"}
+    </p>
 
-              <div className="hero-plant">🌱</div>
-            </div>
+    <p>
+      <strong>Mobile:</strong>{" "}
+      {userProfile?.mobile || "Not available"}
+    </p>
 
-            <h2 className="section-title">📊 {t(9)}</h2>
+    <button onClick={() => setShowSavedProfile(false)}>
+      Close
+    </button>
+  </div>
+)}
 
-            <div className="stats-grid">
-              <div className="stat-card">
-                <p>Main Modules</p>
-                <h3>06</h3>
-                <span>Farming services</span>
-              </div>
 
-              <div className="stat-card">
-                <p>Platform</p>
-                <h3>AI Enabled</h3>
-                <span>Smart assistance</span>
-              </div>
+     {activePage === "Dashboard" ? (
+  <section className="dashboard-page">
 
-              <div className="stat-card">
-                <p>Application</p>
-                <h3>Web Based</h3>
-                <span>Easy accessibility</span>
-              </div>
-            </div>
+    {/* Hero Section */}
+    <div className="dashboard-hero">
+      <div className="hero-content">
+        <span className="hero-label">
+          {tr.heroLabel || "YOUR SMART FARMING COMPANION"}
+        </span>
 
-            <h2 className="section-title">🌾 {t(10)}</h2>
-            <p className="section-subtitle">
-              Everything you need for smarter farming
-            </p>
+        <h1>{tr.heroTitle || "Grow Smarter with AgriSathi"}</h1>
 
-            
-<div className="features-grid">
-  {features.map((feature) => (
+        <p>
+          {tr.heroDescription ||
+            "Your intelligent companion for modern and sustainable farming."}
+        </p>
+
+        <button
+          className="hero-button"
+          onClick={() => setActivePage("AI Assistant")}
+        >
+          {tr.aiAssistant || "Explore AI Assistant"} →
+        </button>
+      </div>
+    </div>
+
+    {/* Welcome Section */}
+    <div className="dashboard-welcome">
+      <h2>{tr.welcome || "Welcome to your farming space"}</h2>
+      <p>
+        {tr.exploreDescription || "Explore smart tools and services."}
+      </p>
+    </div>
+
+    {/* Statistics */}
+    <div className="dashboard-stats">
+      <div className="stat-card">
+        <span>🌾</span>
+        <h3>06</h3>
+        <p>{tr.mainModules || "Main Modules"}</p>
+      </div>
+
+      <div className="stat-card">
+        <span>🤖</span>
+        <h3>{tr.aiEnabled || "AI Enabled"}</h3>
+        <p>{tr.platform || "Platform"}</p>
+      </div>
+
+      <div className="stat-card">
+        <span>💻</span>
+        <h3>{tr.webBased || "Web Based"}</h3>
+        <p>{tr.application || "Application"}</p>
+      </div>
+    </div>
+
+    {/* Services */}
+    <div className="dashboard-services">
+      <h2>{tr.exploreServices || "Explore Our Services"}</h2>
+
+      <div className="feature-grid">
+        {[
+          {
+            page: "AI Assistant",
+            icon: "🤖",
+            title: tr.aiAssistant || "AI Assistant",
+            description: tr.aiDesc || "Get farming answers."
+          },
+          {
+            page: "Crop Guidance",
+            icon: "🌱",
+            title: tr.cropGuidance || "Crop Guidance",
+            description: tr.cropDesc || "Find suitable crops."
+          },
+          {
+            page: "Disease Detection",
+            icon: "🔬",
+            title: tr.diseaseDetection || "Disease Detection",
+            description: tr.diseaseDesc || "Identify crop diseases."
+          },
+          {
+            page: "Voice Assistant",
+            icon: "🎤",
+            title: tr.voiceAssistant || "Voice Assistant",
+            description: tr.voiceDesc || "Interact using your voice."
+          },
+          {
+            page: "Marketplace",
+            icon: "🛒",
+            title: tr.marketplace || "Marketplace",
+            description: tr.marketDesc || "Explore farm products."
+          },
+          {
+            page: "Tutorials",
+            icon: "📚",
+            title: tr.tutorials || "Tutorials",
+            description: tr.tutorialDesc || "Learn farming techniques."
+          }
+        ].map((feature) => (
+          <div
+            key={feature.page}
+            className="feature-card"
+            role="button"
+            tabIndex={0}
+            onClick={() => setActivePage(feature.page)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setActivePage(feature.page);
+              }
+            }}
+          >
+            <span>{feature.icon}</span>
+            <h3>{feature.title}</h3>
+            <p>{feature.description}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    {/* Farming Message */}
+    <div className="farming-strip">
+      🌿 {tr.farmingStrip ||
+        "Smart farming today, a better harvest tomorrow."}
+    </div>
+
+  </section>
+
+  
+     ) :activePage === "AI Assistant" ? (
+  <section className="ai-page" style={aiPageStyle}>
     <div
-      className="feature-card"
-      key={feature.page}
-      onClick={() => setActivePage(feature.page)}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          setActivePage(feature.page);
-        }
+      className="ai-heading"
+      style={{
+        flexShrink: "0",
+        display: "flex",
+        alignItems: "center",
+        gap: "12px",
+        padding: "15px 18px",
+        background: "#ffffff",
+        borderBottom: "1px solid #e5eee1"
       }}
     >
-      <span className="feature-icon">{feature.icon}</span>
-      <h3>{t(feature.index)}</h3>
-      <p>{feature.desc}</p>
+      <span className="ai-heading-icon">🤖</span>
+
+      <div>
+        <h2 style={{ margin: "0 0 4px", fontSize: "19px" }}>
+          {tr.title}
+        </h2>
+
+        <p style={{ margin: "0", fontSize: "12px", color: "#718071" }}>
+          {tr.subtitle}
+        </p>
+      </div>
+
+      <span
+        style={{
+          marginLeft: "auto",
+          fontSize: "11px",
+          color: "#278044",
+          background: "#eaf7eb",
+          padding: "6px 9px",
+          borderRadius: "20px"
+        }}
+      >
+        ● {tr.send === "Send" ? "AI Chat" : "AI Chat"}
+      </span>
     </div>
-  ))}
-</div>
 
+    <div className="chat-messages" style={chatMessagesStyle}>
+      <div
+        style={{
+          background: "#eaf5e8",
+          color: "#365d38",
+          borderRadius: "12px",
+          padding: "12px 14px",
+          fontSize: "13px",
+          lineHeight: "1.6",
+          alignSelf: "flex-start",
+          maxWidth: "90%"
+        }}
+      >
+        🌱 {tr.greeting}
+      </div>
 
-            <div className="farming-strip">
-              🌱 Smart Farming | Better Decisions | Better Future
-            </div>
-          </section>
-        ) : activePage === "AI Assistant" ? (
-          <section className="ai-page" style={aiPageStyle}>
-            <div
-              className="ai-heading"
-              style={{
-                flexShrink: "0",
-                display: "flex",
-                alignItems: "center",
-                gap: "12px",
-                padding: "15px 18px",
-                background: "#ffffff",
-                borderBottom: "1px solid #e5eee1"
-              }}
-            >
-              <span className="ai-heading-icon">🤖</span>
+      {messages.map((message, index) => (
+        <div
+          key={index}
+          className={`ai-message ${message.type}`}
+          style={{
+            alignSelf:
+              message.type === "user" ? "flex-end" : "flex-start",
+            maxWidth: "85%",
+            padding: "12px 15px",
+            borderRadius: "14px",
+            lineHeight: "1.6",
+            fontSize: "14px",
+            whiteSpace: "pre-wrap",
+            overflowWrap: "anywhere",
+            background:
+              message.type === "user" ? "#267b42" : "#ffffff",
+            color:
+              message.type === "user" ? "#ffffff" : "#263b2a",
+            border:
+              message.type === "bot"
+                ? "1px solid #e3ebdf"
+                : "none",
+            boxShadow: "0 2px 5px rgba(0,0,0,0.04)"
+          }}
+        >
+          {message.text}
+        </div>
+      ))}
 
-              <div>
-                <h2 style={{ margin: "0 0 4px", fontSize: "19px" }}>
-                  AgriSathi AI Assistant
-                </h2>
-                <p style={{ margin: "0", fontSize: "12px", color: "#718071" }}>
-                  Your smart farming companion
-                </p>
-              </div>
+      {isSending && (
+        <div
+          style={{
+            alignSelf: "flex-start",
+            background: "#ffffff",
+            color: "#67806a",
+            border: "1px solid #e3ebdf",
+            borderRadius: "12px",
+            padding: "11px 14px",
+            fontSize: "13px"
+          }}
+        >
+          🌱 {tr.thinking}
+        </div>
+      )}
 
-              <span
+      <div ref={messagesEndRef} />
+    </div>
+
+    <div style={bottomDockStyle}>
+      <div
+        style={{
+          fontSize: "11px",
+          color: "#778477",
+          marginBottom: "8px",
+          paddingLeft: "3px"
+        }}
+      >
+        {tr.searchPlaceholder}
+      </div>
+
+      <div style={inputRowStyle}>
+        <input
+          className="ai-input"
+          style={inputStyle}
+          type="text"
+          placeholder={tr.placeholder}
+          value={question}
+          onChange={(event) => setQuestion(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              handleSend();
+            }
+          }}
+          aria-label={tr.enterQuestion}
+        />
+
+        <button
+          type="button"
+          className="mic-button"
+          onClick={startVoiceInput}
+          disabled={isListening}
+          title={isListening ? tr.listening : tr.voiceUnsupported === "Voice input is not supported" ? tr.speakQuestion : tr.speakQuestion}
+          aria-label={tr.speakQuestion}
+        >
+          {isListening ? "🔴" : "🎤"}
+        </button>
+
+        <button
+          type="button"
+          className="ai-send"
+          onClick={handleSend}
+          disabled={isSending || !question.trim()}
+          style={{
+            ...actionButtonStyle,
+            background:
+              isSending || !question.trim() ? "#a9c4ad" : "#267b42",
+            color: "#ffffff",
+            opacity: isSending || !question.trim() ? 0.7 : 1
+          }}
+          aria-label={tr.send}
+        >
+          {isSending ? "..." : "➤"}
+        </button>
+      </div>
+
+      {isChatEmpty && (
+        <div style={{ marginTop: "12px" }}>
+          <p
+            style={{
+              fontSize: "12px",
+              fontWeight: "600",
+              color: "#526653",
+              margin: "0 0 8px"
+            }}
+          >
+            🌾 {tr.suggestionsTitle}
+          </p>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+              gap: "10px",
+              width: "100%",
+              overflow: "hidden"
+            }}
+          >
+            {(tr.suggestions || farmingSuggestions).map((item) => (
+              <button
+                type="button"
+                key={item}
+                onClick={() => handleSuggestion(item)}
                 style={{
-                  marginLeft: "auto",
+                  flexShrink: "0",
+                  width: "100%",
+                  minWidth: "0",
+                  whiteSpace: "normal",
+                  textAlign: "left",
+                  boxSizing: "border-box",
+                  border: "1px solid #dce9d8",
+                  background: "#f4f9f1",
+                  color: "#426448",
+                  borderRadius: "20px",
+                  padding: "8px 11px",
                   fontSize: "11px",
-                  color: "#278044",
-                  background: "#eaf7eb",
-                  padding: "6px 9px",
-                  borderRadius: "20px"
+                  cursor: "pointer"
                 }}
               >
-                ● AI Chat
-              </span>
-              
-            </div>
+                🌱 {item}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
-            <div className="chat-messages" style={chatMessagesStyle}>
-              <div
-                style={{
-                  background: "#eaf5e8",
-                  color: "#365d38",
-                  borderRadius: "12px",
-                  padding: "12px 14px",
-                  fontSize: "13px",
-                  lineHeight: "1.6",
-                  alignSelf: "flex-start",
-                  maxWidth: "90%"
-                }}
-              >
-                🌱 Hello Farmer! Ask questions about crops, farming
-                methods, soil, irrigation and plant care.
-              </div>
+      <p
+        className="ai-note"
+        role="status"
+        style={{
+          margin: "8px 2px 0",
+          fontSize: "10px",
+          color: "#849084"
+        }}
+      >
+        {isSending
+          ? tr.preparingAnswer
+          : apiStatus.toLowerCase().includes("connected")
+            ? tr.online
+            : apiStatus.toLowerCase().includes("unavailable")
+              ? tr.offline
+              : apiStatus}
+      </p>
+    </div>
+  </section>
 
-              {messages.map((message, index) => (
-                <div
-                  key={index}
-                  className={`ai-message ${message.type}`}
-                  style={{
-                    alignSelf:
-                      message.type === "user" ? "flex-end" : "flex-start",
-                    maxWidth: "85%",
-                    padding: "12px 15px",
-                    borderRadius: "14px",
-                    lineHeight: "1.6",
-                    fontSize: "14px",
-                    whiteSpace: "pre-wrap",
-                    overflowWrap: "anywhere",
-                    background:
-                      message.type === "user" ? "#267b42" : "#ffffff",
-                    color:
-                      message.type === "user" ? "#ffffff" : "#263b2a",
-                    border:
-                      message.type === "bot"
-                        ? "1px solid #e3ebdf"
-                        : "none",
-                    boxShadow: "0 2px 5px rgba(0,0,0,0.04)"
-                  }}
-                >
-                  {message.text}
-                </div>
-              ))}
-
-              {isSending && (
-                <div
-                  style={{
-                    alignSelf: "flex-start",
-                    background: "#ffffff",
-                    color: "#67806a",
-                    border: "1px solid #e3ebdf",
-                    borderRadius: "12px",
-                    padding: "11px 14px",
-                    fontSize: "13px"
-                  }}
-                >
-                  🌱 AgriSathi is thinking...
-                </div>
-              )}
-
-              <div ref={messagesEndRef} />
-            </div>
-
-            <div style={bottomDockStyle}>
-              <div
-                style={{
-                  fontSize: "11px",
-                  color: "#778477",
-                  marginBottom: "8px",
-                  paddingLeft: "3px"
-                }}
-              >
-                Ask AgriSathi or search the web
-              </div>
-
-              <div style={inputRowStyle}>
-                <input
-                  className="ai-input"
-                  style={inputStyle}
-                  type="text"
-                  placeholder="Ask your farming question..."
-                  value={question}
-                  onChange={(event) => setQuestion(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      handleSend();
-                    }
-                  }}
-                  aria-label="Enter your farming question"
-                />
-                    <button
-  type="button"
-  className="mic-button"
-  onClick={startVoiceInput}
-  disabled={isListening}
-  title="Speak your question"
->
-  {isListening ? "🔴" : "🎤"}
-</button>
-                
-
-                <button
-                  type="button"
-                  className="ai-send"
-                  onClick={handleSend}
-                  disabled={isSending || !question.trim()}
-                  style={{
-                    ...actionButtonStyle,
-                    background:
-                      isSending || !question.trim() ? "#a9c4ad" : "#267b42",
-                    color: "#ffffff",
-                    opacity: isSending || !question.trim() ? 0.7 : 1
-                  }}
-                >
-                  {isSending ? "..." : "➤"}
-                </button>
-              </div>
-
-              {isChatEmpty && (
-                <div style={{ marginTop: "12px" }}>
-                  <p
-                    style={{
-                      fontSize: "12px",
-                      fontWeight: "600",
-                      color: "#526653",
-                      margin: "0 0 8px"
-                    }}
-                  >
-                    🌾 Suggested farming questions
-                  </p>
-
-                  <div
-                    style={{
-  display: "grid",
-  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-  gap: "10px",
-  width: "100%",
-  overflow: "hidden"
-}}
-                  >
-                    {farmingSuggestions.map((item) => (
-                      <button
-                        type="button"
-                        key={item}
-                        onClick={() => handleSuggestion(item)}
-                        style={{
-                          flexShrink: "0",
-                          width: "100%",
-minWidth: "0",
-whiteSpace: "normal",
-textAlign: "left",
-boxSizing: "border-box",
-                          border: "1px solid #dce9d8",
-                          background: "#f4f9f1",
-                          color: "#426448",
-                          borderRadius: "20px",
-                          padding: "8px 11px",
-                          fontSize: "11px",
-                          cursor: "pointer"
-                        }}
-                      >
-                        🌱 {item}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <p
-                className="ai-note"
-                role="status"
-                style={{
-                  margin: "8px 2px 0",
-                  fontSize: "10px",
-                  color: "#849084"
-                }}
-              >
-                {isSending
-                  ? "AgriSathi is preparing your answer..."
-                  : apiStatus}
-              </p>
-            </div>
-                    </section>
+  // Keep your existing remaining page conditions he
       ) : activePage === "Disease Detection" ? (
 
   <section className="disease-page">
@@ -1036,176 +1215,198 @@ boxSizing: "border-box",
 
   </section>
 ) : activePage === "Crop Guidance" ? (
-         
-          <section className="crop-page">
-            <div className="crop-heading">
-              <span>🌾</span>
-              <div>
-                <h2>Crop Guidance</h2>
-                <p>
-                  Discover crops and learn basic cultivation practices.
-                </p>
-              </div>
-            </div>
 
-            <div className="crop-intro">
-              🌱 Choose suitable crops based on soil, season and local
-              growing conditions.
-            </div>
-            <div className="crop-recommendation">
-  <h3>🌱 Find Suitable Crops</h3>
-  <p>Enter your farming conditions to get crop suggestions.</p>
+  <section className="crop-page">
 
-  <div className="crop-form-grid">
-    <div>
-      <label>Soil Type</label>
-      <select
-        value={soilType}
-        onChange={(e) => setSoilType(e.target.value)}
-      >
-        <option value="">Select soil type</option>
-        <option value="Clay">Clay Soil</option>
-        <option value="Sandy">Sandy Soil</option>
-        <option value="Loamy">Loamy Soil</option>
-        <option value="Black">Black Soil</option>
-        <option value="Red">Red Soil</option>
-      </select>
+    <div className="crop-heading">
+      <span>🌾</span>
+      <div>
+        <h2>{tr.cropTitle}</h2>
+        <p>{tr.cropSubtitle}</p>
+      </div>
     </div>
 
-    <div>
-  <label>Farming Season</label>
-  <select
-    value={farmingSeason}
-    onChange={(e) => setFarmingSeason(e.target.value)}
-  >
-    <option value="">Select season</option>
-    <option value="Kharif">Rainy Season</option>
-    <option value="Rabi">Winter Season</option>
-    <option value="Zaid">Summer Season</option>
-    <option value="Spring">Spring Season</option>
-  </select>
-</div>
-
-    <div>
-      <label>Water Availability</label>
-      <select
-        value={waterAvailability}
-        onChange={(e) => setWaterAvailability(e.target.value)}
-      >
-        <option value="">Select water availability</option>
-        <option value="Low">Low</option>
-        <option value="Medium">Medium</option>
-        <option value="High">High</option>
-      </select>
+    <div className="crop-intro">
+      🌱 {tr.cropIntro}
     </div>
 
-    
-<div>
-  <label>Location (State / UT)</label>
-  <select
-    value={cropLocation}
-    onChange={(e) => setCropLocation(e.target.value)}
-  >
-    <option value="">Select your state / UT</option>
+    <div className="crop-recommendation">
+      <h3>🌱 {tr.findCrops}</h3>
+      <p>{tr.cropFormSubtitle}</p>
 
-    <optgroup label="States">
-      <option value="Andhra Pradesh">Andhra Pradesh</option>
-      <option value="Arunachal Pradesh">Arunachal Pradesh</option>
-      <option value="Assam">Assam</option>
-      <option value="Bihar">Bihar</option>
-      <option value="Chhattisgarh">Chhattisgarh</option>
-      <option value="Goa">Goa</option>
-      <option value="Gujarat">Gujarat</option>
-      <option value="Haryana">Haryana</option>
-      <option value="Himachal Pradesh">Himachal Pradesh</option>
-      <option value="Jharkhand">Jharkhand</option>
-      <option value="Karnataka">Karnataka</option>
-      <option value="Kerala">Kerala</option>
-      <option value="Madhya Pradesh">Madhya Pradesh</option>
-      <option value="Maharashtra">Maharashtra</option>
-      <option value="Manipur">Manipur</option>
-      <option value="Meghalaya">Meghalaya</option>
-      <option value="Mizoram">Mizoram</option>
-      <option value="Nagaland">Nagaland</option>
-      <option value="Odisha">Odisha</option>
-      <option value="Punjab">Punjab</option>
-      <option value="Rajasthan">Rajasthan</option>
-      <option value="Sikkim">Sikkim</option>
-      <option value="Tamil Nadu">Tamil Nadu</option>
-      <option value="Telangana">Telangana</option>
-      <option value="Tripura">Tripura</option>
-      <option value="Uttar Pradesh">Uttar Pradesh</option>
-      <option value="Uttarakhand">Uttarakhand</option>
-      <option value="West Bengal">West Bengal</option>
-    </optgroup>
+      <div className="crop-form-grid">
 
-    <optgroup label="Union Territories">
-      <option value="Andaman and Nicobar Islands">Andaman and Nicobar Islands</option>
-      <option value="Chandigarh">Chandigarh</option>
-      <option value="Dadra and Nagar Haveli and Daman and Diu">Dadra and Nagar Haveli and Daman and Diu</option>
-      <option value="Delhi">Delhi</option>
-      <option value="Jammu and Kashmir">Jammu and Kashmir</option>
-      <option value="Ladakh">Ladakh</option>
-      <option value="Lakshadweep">Lakshadweep</option>
-      <option value="Puducherry">Puducherry</option>
-    </optgroup>
-  </select>
-</div>
+        <div>
+          <label>{tr.soilType}</label>
+          <select
+            value={soilType}
+            onChange={(e) => setSoilType(e.target.value)}
+          >
+            <option value="">{tr.selectSoil}</option>
+            <option value="Clay">{tr.claySoil}</option>
+            <option value="Sandy">{tr.sandySoil}</option>
+            <option value="Loamy">{tr.loamySoil}</option>
+            <option value="Black">{tr.blackSoil}</option>
+            <option value="Red">{tr.redSoil}</option>
+          </select>
+        </div>
 
-  </div>
+        <div>
+          <label>{tr.farmingSeason}</label>
+          <select
+            value={farmingSeason}
+            onChange={(e) => setFarmingSeason(e.target.value)}
+          >
+            <option value="">{tr.selectSeason}</option>
+            <option value="Kharif">{tr.rainySeason}</option>
+            <option value="Rabi">{tr.winterSeason}</option>
+            <option value="Zaid">{tr.summerSeason}</option>
+            <option value="Spring">{tr.springSeason}</option>
+          </select>
+        </div>
 
-  <button
-    className="crop-recommend-btn"
-    onClick={() => {
-      if (!soilType || !farmingSeason ||
-          !waterAvailability || !cropLocation.trim()) {
-        setCropMessage("Please fill in all the fields.");
-      } else {
-        setCropMessage(
-          "Your farming details are ready! Crop recommendations will be connected to the AgriSathi backend."
-        );
-      }
-    }}
-  >
-    🌾 Get Crop Recommendations
-  </button>
+        <div>
+          <label>{tr.waterAvailability}</label>
+          <select
+            value={waterAvailability}
+            onChange={(e) => setWaterAvailability(e.target.value)}
+          >
+            <option value="">{tr.selectWater}</option>
+            <option value="Low">{tr.low}</option>
+            <option value="Medium">{tr.medium}</option>
+            <option value="High">{tr.high}</option>
+          </select>
+        </div>
 
-  {cropMessage && (
-    <p className="crop-result-message">{cropMessage}</p>
-  )}
-</div>
+        <div>
+          <label>{tr.location}</label>
+          <select
+            value={cropLocation}
+            onChange={(e) => setCropLocation(e.target.value)}
+          >
+            <option value="">{tr.selectLocation}</option>
 
-            <h3 className="crop-section-title">🌿 Popular Crops</h3>
+            <optgroup label={tr.states}>
+              <option value="Andhra Pradesh">Andhra Pradesh</option>
+              <option value="Arunachal Pradesh">Arunachal Pradesh</option>
+              <option value="Assam">Assam</option>
+              <option value="Bihar">Bihar</option>
+              <option value="Chhattisgarh">Chhattisgarh</option>
+              <option value="Goa">Goa</option>
+              <option value="Gujarat">Gujarat</option>
+              <option value="Haryana">Haryana</option>
+              <option value="Himachal Pradesh">Himachal Pradesh</option>
+              <option value="Jharkhand">Jharkhand</option>
+              <option value="Karnataka">Karnataka</option>
+              <option value="Kerala">Kerala</option>
+              <option value="Madhya Pradesh">Madhya Pradesh</option>
+              <option value="Maharashtra">Maharashtra</option>
+              <option value="Manipur">Manipur</option>
+              <option value="Meghalaya">Meghalaya</option>
+              <option value="Mizoram">Mizoram</option>
+              <option value="Nagaland">Nagaland</option>
+              <option value="Odisha">Odisha</option>
+              <option value="Punjab">Punjab</option>
+              <option value="Rajasthan">Rajasthan</option>
+              <option value="Sikkim">Sikkim</option>
+              <option value="Tamil Nadu">Tamil Nadu</option>
+              <option value="Telangana">Telangana</option>
+              <option value="Tripura">Tripura</option>
+              <option value="Uttar Pradesh">Uttar Pradesh</option>
+              <option value="Uttarakhand">Uttarakhand</option>
+              <option value="West Bengal">West Bengal</option>
+            </optgroup>
 
-            <div className="crop-grid">
-              {crops.map((crop) => (
-                <div className="crop-card" key={crop.name}>
-                  <span className="crop-icon">{crop.icon}</span>
-                  <h3>{crop.name}</h3>
-                  <p><b>Soil:</b> {crop.soil}</p>
-                  <p><b>Season:</b> {crop.season}</p>
-                  <p><b>Water:</b> {crop.water}</p>
-                  <p className="crop-tip">Tip: {crop.tip}</p>
-                </div>
-              ))}
-            </div>
+            <optgroup label={tr.unionTerritories}>
+              <option value="Andaman and Nicobar Islands">
+                Andaman and Nicobar Islands
+              </option>
+              <option value="Chandigarh">Chandigarh</option>
+              <option value="Dadra and Nagar Haveli and Daman and Diu">
+                Dadra and Nagar Haveli and Daman and Diu
+              </option>
+              <option value="Delhi">Delhi</option>
+              <option value="Jammu and Kashmir">Jammu and Kashmir</option>
+              <option value="Ladakh">Ladakh</option>
+              <option value="Lakshadweep">Lakshadweep</option>
+              <option value="Puducherry">Puducherry</option>
+            </optgroup>
+          </select>
+        </div>
 
-            <div className="crop-advice">
-              <h3>💡 Smart Farming Tips</h3>
-              <ul>
-                <li>Check soil conditions before selecting a crop.</li>
-                <li>Choose varieties suitable for your local climate.</li>
-                <li>Use water efficiently and monitor soil moisture.</li>
-                <li>Follow locally recommended cultivation practices.</li>
-              </ul>
-            </div>
+      </div>
 
-            <p className="crop-note">
-              Note: Crop suitability varies by location, soil conditions,
-              rainfall and season. Consult local agricultural guidance
-              before making cultivation decisions.
-            </p>
-          </section>
+      <button
+        className="crop-recommend-btn"
+        onClick={() => {
+          if (
+            !soilType ||
+            !farmingSeason ||
+            !waterAvailability ||
+            !cropLocation.trim()
+          ) {
+            setCropMessage(tr.fillAllFields);
+          } else {
+            setCropMessage(tr.cropReady);
+          }
+        }}
+      >
+        🌾 {tr.getRecommendations}
+      </button>
+
+      {cropMessage && (
+        <p className="crop-result-message">
+          {cropMessage}
+        </p>
+      )}
+    </div>
+
+    <h3 className="crop-section-title">
+      🌿 {tr.popularCrops}
+    </h3>
+
+    <div className="crop-grid">
+      {crops.map((crop) => (
+        <div className="crop-card" key={crop.name}>
+          <span className="crop-icon">{crop.icon}</span>
+
+          <h3>{crop.name}</h3>
+
+          <p>
+            <b>{tr.soil}:</b> {crop.soil}
+          </p>
+
+          <p>
+            <b>{tr.season}:</b> {crop.season}
+          </p>
+
+          <p>
+            <b>{tr.water}:</b> {crop.water}
+          </p>
+
+          <p className="crop-tip">
+            {tr.tip}: {crop.tip}
+          </p>
+        </div>
+      ))}
+    </div>
+
+    <div className="crop-advice">
+      <h3>💡 {tr.farmingTips}</h3>
+
+      <ul>
+        <li>{tr.cropTip1}</li>
+        <li>{tr.cropTip2}</li>
+        <li>{tr.cropTip3}</li>
+        <li>{tr.cropTip4}</li>
+      </ul>
+    </div>
+
+    <p className="crop-note">
+      {tr.cropNote}
+    </p>
+
+  </section>
         ) : activePage === "Voice Assistant" ? (
   <VoiceAssistant />
 ) : (
